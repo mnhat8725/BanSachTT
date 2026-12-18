@@ -66,7 +66,7 @@ cd Web_API2
 Mở [`PythonAPI/config/btl.sql`](PythonAPI/config/btl.sql) trong SQL Server Management Studio rồi chạy. Script sẽ tạo database `BTL_API`, các bảng và dữ liệu mẫu.
 
 ### Bước 3: Cấu hình kết nối
-Sửa `SERVER=` trong [`PythonAPI/config/db.py`](PythonAPI/config/db.py) cho đúng tên instance SQL Server trên máy bạn, ví dụ `localhost\SQLEXPRESS` hoặc `localhost`.
+Đặt biến môi trường `DB_SERVER` theo tên instance SQL Server trên máy bạn, ví dụ `localhost` (instance mặc định) hoặc `localhost\SQLEXPRESS`. Nếu không đặt, giá trị mặc định là `localhost\NHDuc` (xem [`PythonAPI/config/db.py`](PythonAPI/config/db.py)).
 
 ### Bước 4: Chạy API
 ```bash
@@ -76,9 +76,9 @@ pip install -r Requirements.txt
 # Chỉ chạy 1 lần: nới cột Password và hash các mật khẩu cũ
 python -m config.migrate_passwords
 
-# Khóa dùng để ký JWT (chuỗi ngẫu nhiên, từ 32 ký tự trở lên)
-# PowerShell:  $env:JWT_SECRET = "chuoi-ngau-nhien-du-dai"
-# bash:        export JWT_SECRET="chuoi-ngau-nhien-du-dai"
+# Tên instance SQL Server + khóa dùng để ký JWT (chuỗi ngẫu nhiên, từ 32 ký tự trở lên)
+# PowerShell:  $env:DB_SERVER = "localhost";  $env:JWT_SECRET = "chuoi-ngau-nhien-du-dai"
+# bash:        export DB_SERVER="localhost" JWT_SECRET="chuoi-ngau-nhien-du-dai"
 
 python app.py
 ```
@@ -86,6 +86,8 @@ API chạy tại `http://localhost:5000`.
 
 | Biến môi trường | Mặc định | Ý nghĩa |
 |---|---|---|
+| `DB_SERVER` | `localhost\NHDuc` | Instance SQL Server |
+| `DB_NAME` | `BTL_API` | Tên database |
 | `JWT_SECRET` | sinh ngẫu nhiên mỗi lần chạy | Khóa ký token. Nếu không đặt, mỗi lần restart API mọi người phải đăng nhập lại |
 | `JWT_EXPIRE_HOURS` | `8` | Thời hạn của token, tính bằng giờ |
 
