@@ -1,3 +1,4 @@
 flask
 flask-cors
 pyodbc
+PyJWT>=2.8

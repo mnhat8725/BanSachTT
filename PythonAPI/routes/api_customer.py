@@ -1,11 +1,13 @@
 import flask
 from config.db import get_connection
+from config.auth import require_auth, ADMIN, is_manager, is_owner_customer, forbidden
 
 customer_bp = flask.Blueprint("customer_bp", __name__)
 
 
 # GET ALL
 @customer_bp.route('/customer/getall', methods=['GET'])
+@require_auth(ADMIN)
 def get_all_customer():
     try:
         conn = get_connection()
@@ -31,7 +33,11 @@ def get_all_customer():
 
 # GET BY ID
 @customer_bp.route('/customer/getbyid/<id>', methods=['GET'])
+@require_auth()
 def get_customer_by_id(id):
+    # khách chỉ xem được thông tin của chính mình
+    if not (is_manager() or is_owner_customer(id)):
+        return forbidden()
     try:
         conn = get_connection()
         cursor = conn.cursor()
@@ -57,6 +63,7 @@ def get_customer_by_id(id):
 
 # ADD
 @customer_bp.route('/customer/add', methods=['POST'])
+@require_auth(ADMIN)
 def add_customer():
     try:
         data = flask.request.json
@@ -91,6 +98,7 @@ def add_customer():
 
 # UPDATE
 @customer_bp.route('/customer/update', methods=['PUT'])
+@require_auth(ADMIN)
 def update_customer():
     try:
         data = flask.request.json
@@ -130,6 +138,7 @@ def update_customer():
 
 # DELETE
 @customer_bp.route('/customer/delete/<id>', methods=['DELETE'])
+@require_auth(ADMIN)
 def delete_customer(id):
     try:
         conn = get_connection()
@@ -147,6 +156,7 @@ def delete_customer(id):
         return flask.jsonify({"mess": str(e)}), 500
 
 @customer_bp.route('/customer/check-email/<email>', methods=['GET'])
+@require_auth(ADMIN)
 def check_email(email):
     conn = get_connection()
     cursor = conn.cursor()
@@ -160,6 +170,7 @@ def check_email(email):
     return flask.jsonify({"exists": result is not None})
 
 @customer_bp.route('/customer/check-phone/<phone>', methods=['GET'])
+@require_auth(ADMIN)
 def check_phone(phone):
     conn = get_connection()
     cursor = conn.cursor()
@@ -173,6 +184,7 @@ def check_phone(phone):
     return flask.jsonify({"exists": result is not None})
 
 @customer_bp.route('/customer/search', methods=['GET'])
+@require_auth(ADMIN)
 def search_customer():
     try:
         keyword = flask.request.args.get("keyword", "")

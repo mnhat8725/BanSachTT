@@ -1,8 +1,10 @@
 ﻿using Microsoft.AspNetCore.Mvc;
 using QuanLyBanSach.Models.ViewModels;
 using QuanLyBanSach.Services;
+using QuanLyBanSach.Models.Authentication;
 
 [Area("Admin")]
+[Authentication]
 public class ChangePasswordController : Controller
 {
     private AccountAPI accountAPI = new AccountAPI();

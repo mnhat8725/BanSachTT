@@ -10,13 +10,11 @@ namespace QuanLyBanSach.Services
     {
         private readonly BookAPI _bookAPI;
         private readonly OrderAPI _orderAPI;
-        private readonly OrderDetailAPI _orderDetailAPI;
 
         public CheckoutAPI()
         {
             _bookAPI = new BookAPI();
             _orderAPI = new OrderAPI();
-            _orderDetailAPI = new OrderDetailAPI();
         }
 
         public async Task<CheckoutViewModel> GetCheckoutViewModelAsync(List<CartItem> cart, string customerName, int customerId)
@@ -54,69 +52,30 @@ namespace QuanLyBanSach.Services
             };
         }
 
+        // Đặt hàng: chỉ gửi BookID + số lượng. Giá, phí ship, tổng tiền, trừ kho
+        // đều do API tính trong 1 transaction; khách hàng lấy từ JWT.
         public async Task<(bool success, string message, int? orderId)> CreateOrderAsync(
-            OrderRequest request, 
-            List<CartItem> cart, 
-            int customerId, 
-            string customerName)
+            OrderRequest request,
+            List<CartItem> cart)
         {
-            var order = new Order
+            var payload = new
             {
-                CustomerID = customerId,
-                CustomerName = customerName,
                 ReceiverName = request.ReceiverName,
                 ReceiverPhone = request.ReceiverPhone,
                 ReceiverAddress = request.ReceiverAddress,
-                OrderCreatedDate = DateTime.Now,
-                OrderTotalAmount = request.Total,
-                OrderStatus = 0
+                Items = cart.Select(c => new { BookID = c.BookId, Quantity = c.Quantity }).ToList()
             };
 
-            var orderDTO = new OrderRequestDTO
+            var result = await _orderAPI.Checkout(payload);
+
+            if (result.success)
             {
-                CustomerID = order.CustomerID,
-                CustomerName = order.CustomerName,
-                ReceiverName = order.ReceiverName,
-                ReceiverPhone = order.ReceiverPhone,
-                ReceiverAddress = order.ReceiverAddress,
-                OrderTotalAmount = order.OrderTotalAmount,
-                OrderStatus = order.OrderStatus,
-                OrderCreatedDate = order.OrderCreatedDate.ToString("yyyy-MM-ddTHH:mm:ss")
-            };
-
-            bool orderAdded = await _orderAPI.Add(orderDTO);
-            if (!orderAdded) return (false, "Lỗi khi tạo đơn hàng.", null);
-
-            var orders = await _orderAPI.GetAll();
-            if (orders == null || orders.Count == 0) return (false, "Không thể lấy dữ liệu đơn hàng từ database", null);
-
-            var newOrder = orders.LastOrDefault();
-            if (newOrder == null) return (false, "Không thể lấy ID đơn hàng vừa tạo", null);
-
-            foreach (var cartItem in cart)
-            {
-                var book = await _bookAPI.GetById(cartItem.BookId);
-                if (book != null)
-                {
-                    var orderDetail = new OrderDetail
-                    {
-                        OrderID = newOrder.OrderID,
-                        BookID = cartItem.BookId,
-                        BookName = book.BookName,
-                        Quantity = cartItem.Quantity,
-                        UnitPrice = book.BookPrice
-                    };
-
-                    await _orderDetailAPI.Add(orderDetail);
-
-                    if (book.BookQuantity >= cartItem.Quantity)
-                    {
-                        book.BookQuantity -= cartItem.Quantity;
-                        await _bookAPI.Update(book);
-                    }
-                }
+                // tồn kho đã đổi -> bỏ cache để trang sách hiển thị số lượng mới
+                foreach (var item in cart)
+                    BookAPI.InvalidateCache(item.BookId);
             }
-            return (true, "Đặt hàng thành công", newOrder.OrderID);
+
+            return result;
         }
     }
 }

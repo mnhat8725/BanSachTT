@@ -7,7 +7,7 @@ namespace QuanLyBanSach.Services
 {
     public class AccountAPI
     {
-        private static readonly HttpClient _httpClient = new HttpClient();
+        private static readonly HttpClient _httpClient = ApiClient.Http;
        
         private string baseUrl = "http://localhost:5000/account";
 

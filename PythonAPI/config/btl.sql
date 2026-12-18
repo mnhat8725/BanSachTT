@@ -72,7 +72,7 @@ GO
 CREATE TABLE Account (
     AccountID INT IDENTITY(1,1) PRIMARY KEY,
     Username VARCHAR(50) NULL UNIQUE,
-    [Password] VARCHAR(50) NULL,
+    [Password] VARCHAR(255) NULL, -- luu chuoi hash (werkzeug scrypt)
     AccountType INT NULL,
     AccountDisplayName NVARCHAR(100) NULL,
     CustomerID INT NULL
@@ -194,6 +194,8 @@ GO
 
 -- Account
 -- CustomerID cũ 11 đổi thành 4
+-- Mat khau mau o dang plain text: API tu dong hash lai khi dang nhap lan dau,
+-- hoac chay: python -m config.migrate_passwords
 INSERT INTO Account (Username, [Password], AccountType, AccountDisplayName, CustomerID) VALUES
 ('admin', '123', 0, N'Admin', NULL),
 ('nhanvien', '123', 1, N'Nhân viên A', NULL),

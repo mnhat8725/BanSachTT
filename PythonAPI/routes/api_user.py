@@ -1,10 +1,15 @@
 import flask
 from config.db import get_connection
+from config.auth import require_auth, is_manager, is_owner_customer, is_owner_account, forbidden
+from config.security import hash_password, verify_password, MIN_PASSWORD_LENGTH
 
 user_bp = flask.Blueprint("user_bp", __name__)
 
 @user_bp.route('/user/dashboard/<customer_id>', methods=['GET'])
+@require_auth()
 def user_dashboard(customer_id):
+    if not is_owner_customer(customer_id):
+        return forbidden()
     try:
         conn = get_connection()
         cursor = conn.cursor()
@@ -52,7 +57,10 @@ def user_dashboard(customer_id):
         return flask.jsonify({"mess": str(e)}), 500
 
 @user_bp.route('/user/update/<customer_id>', methods=['PUT'])
+@require_auth()
 def update_user(customer_id):
+    if not is_owner_customer(customer_id):
+        return forbidden()
     try:
         data = flask.request.json
 
@@ -85,12 +93,21 @@ def update_user(customer_id):
         return flask.jsonify({"success": False, "mess": str(e)}), 500
 
 @user_bp.route('/user/change-password/<account_id>', methods=['PUT'])
+@require_auth()
 def change_password(account_id):
+    if not is_owner_account(account_id):
+        return forbidden()
     try:
         data = flask.request.json
 
         old_password = data.get("OldPassword")
         new_password = data.get("NewPassword")
+
+        if not old_password or not new_password:
+            return flask.jsonify({"success": False, "mess": "Vui lòng nhập đầy đủ thông tin"}), 400
+
+        if len(new_password) < MIN_PASSWORD_LENGTH:
+            return flask.jsonify({"success": False, "mess": f"Mật khẩu phải có ít nhất {MIN_PASSWORD_LENGTH} ký tự"}), 400
 
         conn = get_connection()
         cursor = conn.cursor()
@@ -104,7 +121,8 @@ def change_password(account_id):
         if not row:
             return flask.jsonify({"success": False, "mess": "Tài khoản không tồn tại"}), 404
 
-        if row[0] != old_password:
+        ok, _ = verify_password(row[0], old_password)
+        if not ok:
             return flask.jsonify({"success": False, "mess": "Mật khẩu cũ không đúng"}), 400
 
         # update password mới
@@ -112,7 +130,7 @@ def change_password(account_id):
             UPDATE Account
             SET Password = ?
             WHERE AccountID = ?
-        """, (new_password, account_id))
+        """, (hash_password(new_password), account_id))
 
         conn.commit()
 
@@ -125,6 +143,7 @@ def change_password(account_id):
         return flask.jsonify({"success": False, "mess": str(e)}), 500
 
 @user_bp.route('/user/order-detail/<order_id>', methods=['GET'])
+@require_auth()
 def user_order_detail(order_id):
     try:
         conn = get_connection()
@@ -152,6 +171,12 @@ def user_order_detail(order_id):
 
         order_keys = [col[0] for col in cursor.description]
         order = dict(zip(order_keys, order_row))
+
+        # khách chỉ xem được đơn hàng của chính mình
+        if not (is_manager() or is_owner_customer(order["CustomerID"])):
+            cursor.close()
+            conn.close()
+            return forbidden()
 
         # ===== ORDER DETAILS =====
         cursor.execute("""

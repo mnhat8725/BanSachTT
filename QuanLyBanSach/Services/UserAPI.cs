@@ -7,7 +7,7 @@ namespace QuanLyBanSach.Services
 {
     public class UserAPI
     {
-        private static readonly HttpClient _httpClient = new HttpClient();
+        private static readonly HttpClient _httpClient = ApiClient.Http;
 
         public async Task<UserDashboardVM> GetDashboard(int customerId)
         {

@@ -1,5 +1,6 @@
 ﻿using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.Filters;
+using QuanLyBanSach.Services;
 
 namespace QuanLyBanSach.Models.Authentication
 {
@@ -11,8 +12,9 @@ namespace QuanLyBanSach.Models.Authentication
 
             string? username = session.GetString("Username");
             string? role = session.GetString("AccountType");
+            string? token = session.GetString(AuthTokenHandler.SessionKey);
 
-            if (string.IsNullOrEmpty(username))
+            if (string.IsNullOrEmpty(username) || string.IsNullOrEmpty(token))
             {
                 context.Result = new RedirectToActionResult(
                     "Login",
@@ -24,8 +26,8 @@ namespace QuanLyBanSach.Models.Authentication
 
             var area = context.RouteData.Values["area"]?.ToString();
 
-            // Nếu không phải admin mà cố vào Admin
-            if (area == "Admin" && role == "2")
+            // Khu Admin: chỉ Admin (0) hoặc Nhân viên (1) — dùng whitelist
+            if (area == "Admin" && role != "0" && role != "1")
             {
                 context.Result = new RedirectToActionResult(
                     "Index",

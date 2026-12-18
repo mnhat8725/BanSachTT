@@ -26,7 +26,7 @@ namespace QuanLyBanSach.Models
         public string ReceiverName { get; set; }
         public string ReceiverPhone { get; set; }
         public string ReceiverAddress { get; set; }
-        public decimal Total { get; set; }
+        // Không nhận tổng tiền từ client: API tự tính
     }
 
     public class OrderRequestDTO

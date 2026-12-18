@@ -1,5 +1,6 @@
 import flask
 from config.db import get_connection
+from config.auth import require_auth, ADMIN, STAFF
 
 author_bp = flask.Blueprint("author_bp", __name__)
 
@@ -46,6 +47,7 @@ def get_author_by_id(id):
 
 # 3. INSERT
 @author_bp.route('/author/add', methods=['POST'])
+@require_auth(ADMIN, STAFF)
 def add_author():
     try:
         data = flask.request.json
@@ -67,6 +69,7 @@ def add_author():
 
 # 4. UPDATE
 @author_bp.route('/author/update', methods=['PUT'])
+@require_auth(ADMIN, STAFF)
 def update_author():
     try:
         data = flask.request.json
@@ -92,6 +95,7 @@ def update_author():
 
 # 5. DELETE
 @author_bp.route('/author/delete/<id>', methods=['DELETE'])
+@require_auth(ADMIN, STAFF)
 def delete_author(id):
     try:
         conn = get_connection()

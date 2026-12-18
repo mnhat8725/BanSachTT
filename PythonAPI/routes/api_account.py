@@ -1,5 +1,11 @@
 import flask
 from config.db import get_connection
+from config.auth import (
+    require_auth, create_token, ADMIN, CUSTOMER, is_owner_account, forbidden
+)
+from config.security import (
+    hash_password, verify_password, dummy_verify, MIN_PASSWORD_LENGTH
+)
 
 account_bp = flask.Blueprint("account_bp", __name__)
 
@@ -13,26 +19,57 @@ def login():
         username = data.get("Username")
         password = data.get("Password")
 
+        if not username or not password:
+            return flask.jsonify({"mess": "sai tai khoan hoac mat khau"}), 401
+
         conn = get_connection()
         cursor = conn.cursor()
 
         command = """
         SELECT AccountID, Username, AccountType,
-               AccountDisplayName, CustomerID
+               AccountDisplayName, CustomerID, Password
         FROM Account
-        WHERE Username=? AND Password=?
+        WHERE Username=?
         """
 
-        cursor.execute(command, (username, password))
+        cursor.execute(command, (username,))
 
         keys = [col[0] for col in cursor.description]
         result = cursor.fetchone()
 
+        if result is None:
+            dummy_verify(password)
+            cursor.close()
+            conn.close()
+            return flask.jsonify({"mess": "sai tai khoan hoac mat khau"}), 401
+
+        account = dict(zip(keys, result))
+        stored_password = account.pop("Password")  # không bao giờ trả mật khẩu ra ngoài
+
+        ok, needs_rehash = verify_password(stored_password, password)
+
+        if ok and needs_rehash:
+            # Tài khoản cũ còn lưu plain text -> nâng cấp sang hash ngay khi đăng nhập đúng
+            try:
+                cursor.execute("UPDATE Account SET Password=? WHERE AccountID=?",
+                               (hash_password(password), account["AccountID"]))
+                conn.commit()
+            except Exception as upgrade_error:
+                # Ví dụ cột Password chưa được nới rộng -> vẫn cho đăng nhập
+                conn.rollback()
+                print(f"[security] Khong the hash lai mat khau AccountID={account['AccountID']}: {upgrade_error}")
+
         cursor.close()
         conn.close()
 
-        if result:
-            return flask.jsonify(dict(zip(keys, result)))
+        if ok:
+            account["Token"] = create_token(
+                account["AccountID"],
+                account["Username"],
+                account["AccountType"],
+                account["CustomerID"]
+            )
+            return flask.jsonify(account)
 
         return flask.jsonify({"mess": "sai tai khoan hoac mat khau"}), 401
 
@@ -42,6 +79,7 @@ def login():
 
 # GET ALL
 @account_bp.route('/account/getall', methods=['GET'])
+@require_auth(ADMIN)
 def get_all_account():
     try:
         conn = get_connection()
@@ -66,6 +104,7 @@ def get_all_account():
 
 # GET ALL WITH CUSTOMER
 @account_bp.route('/account/getall-with-customer', methods=['GET'])
+@require_auth(ADMIN)
 def get_all_account_with_customer():
     try:
         conn = get_connection()
@@ -97,6 +136,7 @@ def get_all_account_with_customer():
 
 # GET CUSTOMER CHUA CO ACCOUNT
 @account_bp.route('/account/get-customer-no-account', methods=['GET'])
+@require_auth(ADMIN)
 def get_customer_no_account():
     try:
         conn = get_connection()
@@ -125,9 +165,13 @@ def get_customer_no_account():
 
 # ADD
 @account_bp.route('/account/add', methods=['POST'])
+@require_auth(ADMIN)
 def add_account():
     try:
         data = flask.request.json
+
+        if not data.get("Password"):
+            return flask.jsonify({"mess": "Vui long nhap mat khau"}), 400
 
         conn = get_connection()
         cursor = conn.cursor()
@@ -140,7 +184,7 @@ def add_account():
 
         cursor.execute(command, (
             data["Username"],
-            data["Password"],
+            hash_password(data["Password"]),
             data["AccountType"],
             data["AccountDisplayName"],
             data["CustomerID"]
@@ -159,6 +203,7 @@ def add_account():
 
 # UPDATE
 @account_bp.route('/account/update', methods=['PUT'])
+@require_auth(ADMIN)
 def update_account():
     try:
         data = flask.request.json
@@ -168,20 +213,23 @@ def update_account():
 
         command = """
         UPDATE Account
-        SET Password=?,
-            AccountType=?,
+        SET AccountType=?,
             AccountDisplayName=?,
             CustomerID=?
         WHERE AccountID=?
         """
 
         cursor.execute(command, (
-            data["Password"],
             data["AccountType"],
             data["AccountDisplayName"],
             data["CustomerID"],
             data["AccountID"]
         ))
+
+        # chỉ đổi mật khẩu khi có gửi mật khẩu mới
+        if data.get("Password"):
+            cursor.execute("UPDATE Account SET Password=? WHERE AccountID=?",
+                           (hash_password(data["Password"]), data["AccountID"]))
 
         conn.commit()
 
@@ -196,6 +244,7 @@ def update_account():
 
 # DELETE
 @account_bp.route('/account/delete/<id>', methods=['DELETE'])
+@require_auth(ADMIN)
 def delete_account(id):
     try:
         conn = get_connection()
@@ -221,6 +270,7 @@ def delete_account(id):
         return flask.jsonify({"mess": str(e)}), 500
 
 @account_bp.route('/account/check-username/<username>', methods=['GET'])
+@require_auth(ADMIN)
 def check_username(username):
     try:
         conn = get_connection()
@@ -241,6 +291,7 @@ def check_username(username):
 
 # RESET PASSWORD
 @account_bp.route('/account/reset-password/<id>', methods=['PUT'])
+@require_auth(ADMIN)
 def reset_password(id):
     try:
         conn = get_connection()
@@ -256,7 +307,7 @@ def reset_password(id):
             UPDATE Account
             SET Password=?
             WHERE AccountID=?
-        """, ("123456", id))
+        """, (hash_password("123456"), id))
 
         conn.commit()
 
@@ -272,6 +323,9 @@ def reset_password(id):
 def register():
     try:
         data = flask.request.json
+
+        if len(data.get("Password") or "") < MIN_PASSWORD_LENGTH:
+            return flask.jsonify({"success": False, "mess": f"Mật khẩu phải có ít nhất {MIN_PASSWORD_LENGTH} ký tự"}), 400
 
         conn = get_connection()
         cursor = conn.cursor()
@@ -311,8 +365,8 @@ def register():
             VALUES (?, ?, ?, ?, ?)
         """, (
             data["Username"],
-            data["Password"],
-            2,
+            hash_password(data["Password"]),
+            CUSTOMER,  # đăng ký công khai luôn là khách hàng
             data["CustomerName"],
             customer_id
         ))
@@ -327,7 +381,11 @@ def register():
         return flask.jsonify({"success": False, "mess": str(e)}), 500
 
 @account_bp.route('/account/change-password/<id>', methods=['PUT'])
+@require_auth()
 def change_password(id):
+    # chỉ được đổi mật khẩu của chính mình
+    if not is_owner_account(id):
+        return forbidden()
     try:
         data = flask.request.json
 
@@ -342,7 +400,7 @@ def change_password(id):
             }), 400
 
         # ✅ validate >= 6 ký tự
-        if len(new_password) < 6:
+        if len(new_password) < MIN_PASSWORD_LENGTH:
             return flask.jsonify({
                 "success": False,
                 "mess": "Mật khẩu phải có ít nhất 6 ký tự"
@@ -362,7 +420,8 @@ def change_password(id):
             }), 404
 
         # check password cũ
-        if row[0] != old_password:
+        ok, _ = verify_password(row[0], old_password)
+        if not ok:
             return flask.jsonify({
                 "success": False,
                 "mess": "Mật khẩu cũ không đúng"
@@ -373,7 +432,7 @@ def change_password(id):
             UPDATE Account
             SET Password=?
             WHERE AccountID=?
-        """, (new_password, id))
+        """, (hash_password(new_password), id))
 
         conn.commit()
 

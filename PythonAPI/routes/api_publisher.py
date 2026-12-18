@@ -1,5 +1,6 @@
 import flask
 from config.db import get_connection
+from config.auth import require_auth, ADMIN, STAFF
 
 publisher_bp = flask.Blueprint("publisher_bp", __name__)
 
@@ -81,6 +82,7 @@ def get_publisher_by_id(id):
 
 # ADD
 @publisher_bp.route('/publisher/add', methods=['POST'])
+@require_auth(ADMIN, STAFF)
 def add_publisher():
     try:
         data = flask.request.json
@@ -109,6 +111,7 @@ def add_publisher():
 
 # UPDATE
 @publisher_bp.route('/publisher/update', methods=['PUT'])
+@require_auth(ADMIN, STAFF)
 def update_publisher():
     try:
         data = flask.request.json
@@ -139,6 +142,7 @@ def update_publisher():
 
 # DELETE
 @publisher_bp.route('/publisher/delete/<id>', methods=['DELETE'])
+@require_auth(ADMIN, STAFF)
 def delete_publisher(id):
     try:
         conn = get_connection()

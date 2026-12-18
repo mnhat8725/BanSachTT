@@ -1,5 +1,6 @@
 import flask
 from config.db import get_connection
+from config.auth import require_auth, ADMIN, STAFF
 
 category_bp = flask.Blueprint("category_bp", __name__)
 
@@ -46,6 +47,7 @@ def get_category_by_id(id):
 
 # 3. INSERT
 @category_bp.route('/bookcategory/add', methods=['POST'])
+@require_auth(ADMIN, STAFF)
 def add_category():
     try:
         data = flask.request.json
@@ -67,6 +69,7 @@ def add_category():
 
 # 4. UPDATE
 @category_bp.route('/bookcategory/update', methods=['PUT'])
+@require_auth(ADMIN, STAFF)
 def update_category():
     try:
         data = flask.request.json
@@ -92,6 +95,7 @@ def update_category():
 
 # 5. DELETE
 @category_bp.route('/bookcategory/delete/<id>', methods=['DELETE'])
+@require_auth(ADMIN, STAFF)
 def delete_category(id):
     try:
         conn = get_connection()

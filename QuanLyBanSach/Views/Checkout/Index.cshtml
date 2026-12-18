@@ -218,14 +218,12 @@
             const receiverName = confirmBtn.dataset.receiverName;
             const receiverPhone = confirmBtn.dataset.receiverPhone;
             const receiverAddress = confirmBtn.dataset.receiverAddress;
-            const total = parseFloat(confirmBtn.dataset.total);
 
             // Tạo request data
             const orderData = {
                 receiverName: receiverName,
                 receiverPhone: receiverPhone,
-                receiverAddress: receiverAddress,
-                total: total
+                receiverAddress: receiverAddress
             };
 
             console.log('Gửi request:', orderData);

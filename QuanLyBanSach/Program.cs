@@ -3,9 +3,15 @@ using QuanLyBanSach.Services;
 var builder = WebApplication.CreateBuilder(args);
 
 // Add services to the container.
-builder.Services.AddControllersWithViews();
-builder.Services.AddSession();
-builder.Services.AddHttpClient<DashboardAPI>();
+builder.Services.AddHttpContextAccessor();
+builder.Services.AddSession(options =>
+{
+    options.Cookie.HttpOnly = true;
+    options.Cookie.IsEssential = true;
+});
+// Gắn JWT từ Session vào request gọi Python API
+builder.Services.AddHttpClient<DashboardAPI>()
+    .AddHttpMessageHandler(() => new AuthTokenHandler());
 builder.Services.AddControllersWithViews()
     .AddJsonOptions(options =>
     {
@@ -33,7 +39,6 @@ app.MapStaticAssets();
 app.MapControllerRoute(
     name: "areas",
     pattern: "{area:exists}/{controller=Home}/{action=Index}/{id?}");
-app.UseRouting();
 
 app.MapControllerRoute(
     name: "default",
