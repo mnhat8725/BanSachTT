@@ -1,5 +1,6 @@
 import flask
 from config.db import get_connection
+from config.auth import require_auth, ADMIN, STAFF
 
 book_bp = flask.Blueprint("book_bp", __name__)
 
@@ -62,6 +63,7 @@ def get_book_by_id(id):
 
 # 3. INSERT (Thêm sách mới)
 @book_bp.route('/book/add', methods=['POST'])
+@require_auth(ADMIN, STAFF)
 def add_book():
     try:
         data = flask.request.json
@@ -96,6 +98,7 @@ def add_book():
         return flask.jsonify({"mess": str(e)}), 500
 # 4. UPDATE
 @book_bp.route('/book/update', methods=['PUT'])
+@require_auth(ADMIN, STAFF)
 def update_book():
     try:
         data = flask.request.json
@@ -132,6 +135,7 @@ def update_book():
         return flask.jsonify({"mess": str(e)}), 500
 # 5. DELETE
 @book_bp.route('/book/delete/<id>', methods=['DELETE'])
+@require_auth(ADMIN, STAFF)
 def delete_book(id):
     try:
         conn = get_connection()
@@ -175,6 +179,7 @@ def search_book():
     except Exception as e:
         return flask.jsonify({"mess": str(e)}), 500
 @book_bp.route('/book/getall-with-meta', methods=['GET'])
+@require_auth(ADMIN, STAFF)
 def get_all_book_with_meta():
     try:
         conn = get_connection()

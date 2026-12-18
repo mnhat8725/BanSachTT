@@ -62,7 +62,7 @@ namespace QuanLyBanSach.Controllers
                 if (cart.Count == 0) return BadRequest(new { success = false, message = "Giỏ hàng trống" });
 
                 // Call the service to create order
-                var result = await _checkoutLogicService.CreateOrderAsync(request, cart, customerId.Value, customerName);
+                var result = await _checkoutLogicService.CreateOrderAsync(request, cart);
 
                 if (!result.success)
                 {

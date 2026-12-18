@@ -1,10 +1,21 @@
 import flask
 from config.db import get_connection
+from config.auth import require_auth, ADMIN, STAFF, is_manager, is_owner_customer, forbidden
 
 orderdetail_bp = flask.Blueprint("orderdetail_bp", __name__)
 
+
+def _can_access_order(cursor, order_id):
+    """Nhân viên/admin: luôn được. Khách: chỉ đơn của chính mình."""
+    if is_manager():
+        return True
+    cursor.execute("SELECT CustomerID FROM Orders WHERE OrderID = ?", (order_id,))
+    row = cursor.fetchone()
+    return row is not None and is_owner_customer(row[0])
+
 # GET ALL
 @orderdetail_bp.route('/orderdetail/getall', methods=['GET'])
+@require_auth(ADMIN, STAFF)
 def get_all_orderdetail():
     try:
         conn = get_connection()
@@ -28,6 +39,7 @@ def get_all_orderdetail():
 
 # GET BY ID
 @orderdetail_bp.route('/orderdetail/getbyid/<id>', methods=['GET'])
+@require_auth(ADMIN, STAFF)
 def get_orderdetail_by_id(id):
     try:
         conn = get_connection()
@@ -52,10 +64,16 @@ def get_orderdetail_by_id(id):
 
 # GET BY ORDER ID (Có kết hợp lấy thêm Tên Sách từ bảng Book)
 @orderdetail_bp.route('/orderdetail/getbyorderid/<order_id>', methods=['GET'])
+@require_auth()
 def get_orderdetail_by_order_id(order_id):
     try:
         conn = get_connection()
         cursor = conn.cursor()
+
+        if not _can_access_order(cursor, order_id):
+            cursor.close()
+            conn.close()
+            return forbidden()
 
         # Mình Join với bảng Book (theo sơ đồ của bạn) để lấy được BookName
         cursor.execute("""
@@ -78,6 +96,7 @@ def get_orderdetail_by_order_id(order_id):
 
 # ADD
 @orderdetail_bp.route('/orderdetail/add', methods=['POST'])
+@require_auth(ADMIN, STAFF)
 def add_orderdetail():
     try:
         data = flask.request.json
@@ -107,6 +126,7 @@ def add_orderdetail():
 
 # UPDATE
 @orderdetail_bp.route('/orderdetail/update', methods=['PUT'])
+@require_auth(ADMIN, STAFF)
 def update_orderdetail():
     try:
         data = flask.request.json
@@ -138,6 +158,7 @@ def update_orderdetail():
 
 # DELETE
 @orderdetail_bp.route('/orderdetail/delete/<id>', methods=['DELETE'])
+@require_auth(ADMIN, STAFF)
 def delete_orderdetail(id):
     try:
         conn = get_connection()

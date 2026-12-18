@@ -5,7 +5,7 @@ namespace QuanLyBanSach.Services
 {
     public class PublisherAPI
     {
-        private static readonly HttpClient _httpClient = new HttpClient();
+        private static readonly HttpClient _httpClient = ApiClient.Http;
         private string baseUrl = "http://localhost:5000/publisher";
         public async Task<List<Publisher>> GetAll()
         {

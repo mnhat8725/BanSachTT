@@ -20,7 +20,7 @@ namespace QuanLyBanSach.Services
     {
         static Dictionary<int, CacheItem> cache = new();
         static TimeSpan cacheDuration = TimeSpan.FromMinutes(5);
-        private static readonly HttpClient _httpClient = new HttpClient();
+        private static readonly HttpClient _httpClient = ApiClient.Http;
         private string baseUrl = "http://localhost:5000/book";
 
         // (trang chủ khách hàng)
@@ -103,6 +103,12 @@ namespace QuanLyBanSach.Services
             }
 
             return false;
+        }
+
+        // Xóa cache khi tồn kho thay đổi ở nơi khác (vd. sau khi đặt hàng)
+        public static void InvalidateCache(int bookId)
+        {
+            cache.Remove(bookId);
         }
 
         // DELETE

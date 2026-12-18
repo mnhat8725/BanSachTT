@@ -45,12 +45,15 @@ namespace QuanLyBanSach.Controllers
 
             var user = await accountAPI.Login(acc.Username, acc.Password);
 
-            if (user == null)
+            if (user == null || string.IsNullOrEmpty(user.Token))
             {
                 TempData["Error"] = "Sai tài khoản hoặc mật khẩu";
                 return View("Login", vm);
             }
 
+            // Lưu JWT trước để các lời gọi API tiếp theo được xác thực
+            // (không Clear session: giữ giỏ hàng khách đã chọn trước khi đăng nhập)
+            HttpContext.Session.SetString(AuthTokenHandler.SessionKey, user.Token);
             HttpContext.Session.SetString("Username", user.Username);
             HttpContext.Session.SetString("AccountType", user.AccountType.ToString());
             HttpContext.Session.SetString("AccountDisplayName", user.AccountDisplayName ?? "");

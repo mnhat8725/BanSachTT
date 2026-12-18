@@ -13,5 +13,8 @@
         public string AccountDisplayName { get; set; }
 
         public int? CustomerID { get; set; }
+
+        // JWT do API trả về khi đăng nhập
+        public string? Token { get; set; }
     }
 }

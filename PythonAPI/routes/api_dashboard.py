@@ -1,9 +1,11 @@
 import flask
 from config.db import get_connection
+from config.auth import require_auth, ADMIN, STAFF
 
 dashboard_bp = flask.Blueprint("dashboard_bp", __name__)
 
 @dashboard_bp.route('/dashboard/full', methods=['GET'])
+@require_auth(ADMIN, STAFF)
 def dashboard_full():
     try:
         conn = get_connection()

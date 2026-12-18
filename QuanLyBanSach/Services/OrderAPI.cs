@@ -6,10 +6,7 @@ namespace QuanLyBanSach.Services
 {
     public class OrderAPI
     {
-        private static readonly HttpClient _httpClient = new HttpClient() 
-        { 
-            Timeout = TimeSpan.FromSeconds(30) // Set timeout khi khởi tạo
-        };
+        private static readonly HttpClient _httpClient = ApiClient.Http;
 
         private string baseUrl = "http://localhost:5000/orders";
 
@@ -47,14 +44,39 @@ namespace QuanLyBanSach.Services
         }
 
         // ADD (sử dụng object bất kỳ)
-        public async Task<bool> Add(object orderData)
+        // CHECKOUT: API tự tính tiền + tạo đơn + trừ kho trong 1 transaction
+        public async Task<(bool success, string message, int? orderId)> Checkout(object payload)
+        {
+            var json = JsonConvert.SerializeObject(payload);
+            var content = new StringContent(json, Encoding.UTF8, "application/json");
+
+            var response = await _httpClient.PostAsync($"{baseUrl}/checkout", content);
+            var result = await response.Content.ReadAsStringAsync();
+
+            dynamic? data = null;
+            try { data = JsonConvert.DeserializeObject(result); } catch (JsonException) { }
+
+            string message = data?.mess?.ToString() ?? "Lỗi khi tạo đơn hàng.";
+
+            if (!response.IsSuccessStatusCode || data?.success != true)
+                return (false, message, null);
+
+            return (true, message, (int)data!.OrderID);
+        }
+
+        // Trả về OrderID vừa tạo, null nếu lỗi
+        public async Task<int?> Add(object orderData)
         {
             var options = new System.Text.Json.JsonSerializerOptions { PropertyNamingPolicy = null };
             var json = System.Text.Json.JsonSerializer.Serialize(orderData, options);
             var content = new StringContent(json, Encoding.UTF8, "application/json");
 
             var response = await _httpClient.PostAsync($"{baseUrl}/add", content);
-            return response.IsSuccessStatusCode;
+            if (!response.IsSuccessStatusCode) return null;
+
+            var result = await response.Content.ReadAsStringAsync();
+            dynamic data = JsonConvert.DeserializeObject(result);
+            return data?.OrderID != null ? (int?)(int)data.OrderID : null;
         }
 
         // UPDATE

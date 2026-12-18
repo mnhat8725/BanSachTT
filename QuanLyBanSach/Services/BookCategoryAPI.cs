@@ -5,7 +5,7 @@ namespace QuanLyBanSach.Services
 {
     public class BookCategoryAPI
     {
-        private static readonly HttpClient _httpClient = new HttpClient();
+        private static readonly HttpClient _httpClient = ApiClient.Http;
         private string baseUrl = "http://localhost:5000/bookcategory";
 
         //get all
